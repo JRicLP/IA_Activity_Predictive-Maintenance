@@ -34,12 +34,16 @@ window.iniciarAgente = function (raiz, obterContexto) {
   const explicar = document.createElement("button");
   explicar.type = "button";
   explicar.className = "btn";
-  explicar.textContent = "Explicar previsão";
+  explicar.textContent = "Ver explicações na página";
+  const dashboard = document.createElement("button");
+  dashboard.type = "button";
+  dashboard.className = "btn2";
+  dashboard.textContent = "Abrir dashboard Shapash";
   const relatorio = document.createElement("button");
   relatorio.type = "button";
   relatorio.className = "btn2";
   relatorio.textContent = "Gerar relatório com Gemini";
-  acoes.append(explicar, relatorio);
+  acoes.append(explicar, dashboard, relatorio);
 
   const saida = document.createElement("div");
   raiz.append(acoes, estado, saida);
@@ -61,26 +65,19 @@ window.iniciarAgente = function (raiz, obterContexto) {
     return fallback;
   }
 
-  function linhaContribuicao(item) {
-    const linha = document.createElement("div");
-    linha.className = "contrib-row";
-    const nome = document.createElement("span");
-    nome.textContent = item.feature;
-    const valor = document.createElement("b");
-    const positivo = item.contribution >= 0;
-    valor.className = positivo ? "contrib-pos" : "contrib-neg";
-    valor.textContent = `${positivo ? "+" : ""}${item.contribution.toExponential(3)}`;
-    linha.append(nome, valor);
-    return linha;
-  }
-
   explicar.addEventListener("click", async () => {
     const contexto = contextoAtual();
     if (!contexto) return;
-    explicar.disabled = true;
-    estado.textContent = "Preparando dashboard Shapash...";
-    saida.replaceChildren();
-    const novaAba = window.open("", "_blank");
+    estado.textContent = "Carregando as visualizações desta previsão na página...";
+    window.dispatchEvent(new CustomEvent("sentinela:explain-current"));
+  });
+
+  dashboard.addEventListener("click", async () => {
+    const contexto = contextoAtual();
+    if (!contexto) return;
+    dashboard.disabled = true;
+    estado.textContent = "Iniciando o dashboard Shapash...";
+    const novaAba = window.open("about:blank", "_blank");
     try {
       const resposta = await fetch("dashboard/start", {
         method: "POST",
@@ -94,12 +91,12 @@ window.iniciarAgente = function (raiz, obterContexto) {
       } else {
         window.location.assign(dados.url);
       }
-      estado.textContent = "Dashboard Shapash aberto em outra aba.";
+      estado.textContent = "Dashboard aberto. Ele explora a amostra de treino; a previsão atual é explicada nos gráficos da página.";
     } catch (erro) {
       if (novaAba) novaAba.close();
       estado.textContent = mensagemErro(Number(erro.message), "Não foi possível abrir o dashboard Shapash.");
     } finally {
-      explicar.disabled = false;
+      dashboard.disabled = false;
     }
   });
 
