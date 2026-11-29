@@ -293,7 +293,7 @@ $("exAl").onclick=()=>analisarExemplo("com_alerta");
    A lógica do agente fica em agente.js (função window.iniciarAgente), feito pelo colega.
    Aqui só abrimos/fechamos o painel e entregamos o contexto da última análise.
    Para reativar o recurso na interface, defina AGENTE_HABILITADO como true. */
-const AGENTE_HABILITADO=false;
+const AGENTE_HABILITADO=true;
 $("btnAgente").hidden=!AGENTE_HABILITADO;
 $("agente").hidden=true;
 function contextoAgente(){
