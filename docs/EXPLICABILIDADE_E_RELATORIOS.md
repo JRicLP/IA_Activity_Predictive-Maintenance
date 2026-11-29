@@ -4,8 +4,13 @@
 
 A API FastAPI reutiliza o `Predictor` e `build_features` já existentes. O
 Shapash calcula explicações locais da classe positiva 1 e uma importância
-global reproduzível. O botão **Explicar previsão** inicia o dashboard
-Shapash em `http://127.0.0.1:8850` e abre-o em uma nova aba.
+global reproduzível. **Explicar previsão** exibe na página principal gráficos
+Chart.js da previsão atual e da importância global.
+
+O botão **Abrir dashboard Shapash** continua disponível e inicia a interface
+interativa do Shapash em `http://127.0.0.1:8850`. O dashboard explora uma
+amostra fixa do conjunto de treino; os gráficos embutidos na página são os
+que refletem as medições atuais.
 
 ## Executar
 

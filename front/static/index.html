@@ -48,6 +48,17 @@ button:disabled{cursor:not-allowed;opacity:.62}
 details{margin-top:14px;color:var(--mut);font-size:13.5px}summary{color:var(--ac);cursor:pointer;margin-bottom:8px}
 .ref{color:var(--wn);font-size:13px;margin-top:10px}
 .ch{position:relative;height:290px;max-width:100%}.ch canvas{max-width:100%}
+.explain-panel{margin-top:22px}
+.explain-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.explain-heading h3{margin:0}
+.explain-heading .note{margin:4px 0 12px}
+.explain-status{color:var(--mut);min-height:20px;margin:6px 0 12px}
+.explain-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.explain-chart{min-width:0;border:1px solid var(--line);border-radius:12px;padding:16px}
+.explain-chart h4{margin:0 0 10px;font-size:15px}
+.explain-list{padding-left:22px;color:var(--mut);font-size:12px}
+.explain-list li{padding:3px 0}
+.explain-list strong{color:var(--tx)}
 .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:22px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 .kpi span{color:var(--mut);font-size:13px}.kpi b{display:block;font-size:26px;margin-top:2px}
@@ -70,7 +81,7 @@ footer{padding:0 28px 24px;color:var(--mut);font-size:13px}
 .agente-top h3{margin:0;font-size:16px}
 #agente-root{flex:1;overflow:auto;padding:20px}
 @media(max-width:900px){
-  body{padding:10px}.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body{padding:10px}.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.explain-grid{grid-template-columns:1fr}
 }
 @media(max-width:560px){
   body{padding:6px}.app{border-radius:12px}header,main{padding:18px 14px}header h1{flex:1 1 100%}
@@ -78,6 +89,7 @@ footer{padding:0 28px 24px;color:var(--mut);font-size:13px}
   h2{font-size:22px}.form{grid-template-columns:1fr}.card{padding:16px;margin-bottom:16px}
   .acts>*{flex:1 1 100%}.kpis{gap:10px}.kpi{padding:12px}.kpi b{font-size:22px}
   .pct{align-items:flex-start;flex-direction:column}.pct b{font-size:34px}.ch{height:250px}
+  .explain-heading{flex-direction:column}.explain-heading button{width:100%}.explain-chart{padding:12px}
   .cm td,.cm th{padding:8px 4px;font-size:11px;overflow-wrap:anywhere}footer{padding:0 14px 18px}
 }
 </style>
@@ -119,12 +131,37 @@ footer{padding:0 28px 24px;color:var(--mut);font-size:13px}
    <div class="row"><span>Desgaste × torque</span><b id="iWt">—</b></div>
    <p class="ref" id="refTxt"></p>
    <p class="faixa" id="faixa"></p>
+   <div class="acts"><button class="btn2" id="verExplicacao" type="button" disabled>Explicar previsão</button></div>
    <details open><summary>O que este resultado significa?</summary>Classificação de condições associadas à falha no registro atual. Não estima tempo até a quebra. Os indicadores calculados são entradas do modelo; ainda não são uma explicação individual por SHAP.</details>
   </div>
   <div class="card"><h3>Proximidade dos limites físicos</h3><div class="ch"><canvas id="cProx"></canvas></div>
    <p class="note">100% = limite da regra de falha (desgaste × torque do tipo, potência máxima, desgaste de 200 min).</p></div>
  </div>
 </div>
+<section id="explicabilidade" class="card explain-panel" aria-labelledby="explicabilidadeTitulo" hidden>
+  <div class="explain-heading">
+    <div>
+      <h3 id="explicabilidadeTitulo">Explicação desta previsão</h3>
+      <p class="note">Visualizações calculadas para as medições atuais. As contribuições mostram influência no score do modelo, não causalidade.</p>
+    </div>
+    <button class="btn2" id="abrirDashboard" type="button">Abrir dashboard Shapash</button>
+  </div>
+  <p class="explain-status" id="explainStatus" role="status" aria-live="polite"></p>
+  <div class="explain-grid">
+    <section class="explain-chart">
+      <h4>Contribuições locais para a classe falha</h4>
+      <div class="ch"><canvas id="cExpLocal" role="img" aria-label="Gráfico de contribuições locais para a previsão atual"></canvas></div>
+      <p class="note">Valores positivos elevam o score; negativos o reduzem. A barra é contribuição na escala do score, não percentual de probabilidade.</p>
+      <ol class="explain-list" id="expLocalList"></ol>
+    </section>
+    <section class="explain-chart">
+      <h4>Importância global no conjunto de treino</h4>
+      <div class="ch"><canvas id="cExpGlobal" role="img" aria-label="Gráfico de importância global das variáveis"></canvas></div>
+      <p class="note">Média do valor absoluto das contribuições em uma amostra determinística de treino. Variáveis brutas e derivadas são relacionadas; não some seus efeitos como causas independentes.</p>
+      <ol class="explain-list" id="expGlobalList"></ol>
+    </section>
+  </div>
+</section>
 </main>
 
 <main id="validacao" class="hide">
@@ -141,7 +178,7 @@ footer{padding:0 28px 24px;color:var(--mut);font-size:13px}
 </div>
 
 <aside id="agente" class="agente" role="dialog" aria-labelledby="agenteTitulo" hidden>
-  <div class="agente-top"><h3 id="agenteTitulo">Agente de explicabilidade</h3><button class="btn2" id="agenteFechar" type="button">Fechar</button></div>
+  <div class="agente-top"><h3 id="agenteTitulo">Explicação e relatório</h3><button class="btn2" id="agenteFechar" type="button">Fechar</button></div>
   <div id="agente-root"><p class="note">O agente de IA ainda não foi conectado.</p></div>
 </aside>
 
@@ -171,6 +208,7 @@ function definirCarregamento(ativo){
   analiseEmAndamento=ativo;
   $("go").disabled=ativo;$("go").textContent=ativo?"Analisando...":"Analisar condições";
   $("go").setAttribute("aria-busy",String(ativo));
+  $("verExplicacao").disabled=ativo||!window._ult;
   ["exOk","exAl","fix"].forEach(id=>$(id).disabled=ativo);
   document.querySelectorAll(".form input,.form select").forEach(campo=>campo.disabled=ativo);
 }
@@ -178,6 +216,8 @@ async function analisar(){
   if(analiseEmAndamento)return false;
   const d=ler();
   if(Object.values(d).some(v=>v!==v)){$("status").textContent="Confira os campos: todos precisam ser números.";return false}
+  window._ult=null;
+  $("explicabilidade").hidden=true;
   definirCarregamento(true);
   $("status").textContent="Analisando…";
   try{
@@ -211,6 +251,7 @@ async function analisar(){
 
 function mostrar(d,r){
   window._ult={d,r};
+  $("verExplicacao").disabled=false;
   const al=r.alerta;
   $("res").className="res "+(al?"alerta":"ok");
   $("rTit").textContent=al?"Condição associada à falha":"Sem alerta de falha";
@@ -222,6 +263,96 @@ function mostrar(d,r){
   $("iDt").textContent=fmt(r.temp_diff,1)+" K";$("iPw").textContent=fmt(r.power_w)+" W";$("iWt").textContent=fmt(r.wear_x_torque)+" min·Nm";
   $("refTxt").textContent=ref?`Referência fixada: score ${fmt(ref.r.score,3)} (${r.score>=ref.r.score?"+":"−"}${fmt(Math.abs(r.score-ref.r.score),3)} nesta análise).`:"";
   graficos(d,r);
+}
+
+const UNIDADE_FEATURE={air_temperature_k:"K",process_temperature_k:"K",rotational_speed_rpm:"rpm",torque_nm:"Nm",tool_wear_min:"min",temp_diff:"K",power_w:"W",wear_x_torque:"min·Nm"};
+function rotuloFeature(feature){return ROTULO_IMPORTANCIA[feature]||feature}
+function valorFeature(feature,value){
+  if(feature.startsWith("Type_"))return value===1?"Sim":"Não";
+  const unit=UNIDADE_FEATURE[feature];
+  return `${fmt(value,feature==="power_w"?0:1)}${unit?` ${unit}`:""}`;
+}
+function preencherListaExplicacao(id,items,kind){
+  const lista=$(id);
+  lista.replaceChildren();
+  items.forEach(item=>{
+    const li=document.createElement("li");
+    const strong=document.createElement("strong");
+    strong.textContent=rotuloFeature(item.feature);
+    li.append(strong);
+    if(kind==="local"){
+      const direction=item.contribution>=0?"eleva":"reduz";
+      li.append(`: ${direction} o score em ${fmt(Math.abs(item.contribution),4)}; valor observado ${valorFeature(item.feature,item.value)}.`);
+    }else{
+      li.append(`: importância média ${fmt(item.importance,5)}.`);
+    }
+    lista.append(li);
+  });
+}
+let explicacaoEmAndamento=false;
+async function explicarPrevisaoAtual(){
+  const atual=window._ult;
+  if(!atual||explicacaoEmAndamento)return;
+  explicacaoEmAndamento=true;
+  $("verExplicacao").disabled=true;
+  $("explicabilidade").hidden=false;
+  $("explainStatus").textContent="Calculando explicação local e importância global...";
+  try{
+    const resposta=await fetch("explain",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(paraApi(atual.d))});
+    if(!resposta.ok)throw new Error(String(resposta.status));
+    const dados=await resposta.json();
+    const ex=dados.explanation;
+    if(!ex||ex.positive_class!==1||!Array.isArray(ex.contributions)||!Array.isArray(ex.global_importance))throw new Error("invalid");
+    if(Math.abs(dados.prediction.model_score-atual.r.score)>1e-12)throw new Error("stale");
+    if([...ex.contributions,...ex.global_importance].some(item=>!Number.isFinite(item.contribution??item.importance)))throw new Error("invalid");
+
+    const local=ex.contributions.slice(0,8);
+    const globalItems=ex.global_importance.slice(0,8);
+    chart("cExpLocal",{type:"bar",data:{labels:local.map(item=>rotuloFeature(item.feature)),datasets:[{
+      data:local.map(item=>item.contribution),
+      backgroundColor:local.map(item=>item.contribution>=0?WN:AC),
+      borderRadius:4
+    }]},options:{indexAxis:"y",maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{callbacks:{
+      label:ctx=>`${ctx.raw>=0?"+":""}${fmt(ctx.raw,5)} no score`,
+      afterLabel:ctx=>`Valor observado: ${valorFeature(local[ctx.dataIndex].feature,local[ctx.dataIndex].value)}`
+    }}},scales:{x:{title:{display:true,text:"Contribuição na escala do score"},ticks:{callback:value=>fmt(value,3)}},y:{grid:{display:false}}}}});
+    chart("cExpGlobal",{type:"bar",data:{labels:globalItems.map(item=>rotuloFeature(item.feature)),datasets:[{
+      data:globalItems.map(item=>item.importance),
+      backgroundColor:AC,
+      borderRadius:4
+    }]},options:{indexAxis:"y",maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{callbacks:{
+      label:ctx=>`Importância média: ${fmt(ctx.raw,5)}`
+    }}},scales:{x:{beginAtZero:true,title:{display:true,text:"Média do valor absoluto SHAP"},ticks:{callback:value=>fmt(value,3)}},y:{grid:{display:false}}}}});
+    preencherListaExplicacao("expLocalList",local,"local");
+    preencherListaExplicacao("expGlobalList",globalItems,"global");
+    const fora=ex.out_of_training_range.length?` Fora da faixa de treino: ${ex.out_of_training_range.join(", ")}.`:"";
+    $("explainStatus").textContent=`Score atual ${fmt(ex.model_score,3)}; limiar ${fmt(ex.threshold,2)}.${fora}`;
+    $("explicabilidade").scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(error){
+    const status=Number(error.message);
+    $("explainStatus").textContent=status===503?"O serviço de explicação está indisponível. Tente novamente.":status===422?"As medições atuais foram rejeitadas pela API.":"Não foi possível calcular a explicação. Confira a API e tente novamente.";
+    $("explicabilidade").hidden=false;
+  }finally{
+    explicacaoEmAndamento=false;
+    $("verExplicacao").disabled=!window._ult;
+  }
+}
+async function abrirDashboardShapash(){
+  const atual=window._ult;
+  if(!atual){$("explainStatus").textContent="Faça uma previsão antes de abrir o dashboard.";return}
+  const novaAba=window.open("about:blank","_blank");
+  $("explainStatus").textContent="Iniciando o dashboard Shapash...";
+  try{
+    const resposta=await fetch("dashboard/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(paraApi(atual.d))});
+    if(!resposta.ok)throw new Error(String(resposta.status));
+    const dados=await resposta.json();
+    if(novaAba)novaAba.location.href=dados.url;
+    else window.location.assign(dados.url);
+    $("explainStatus").textContent="Dashboard Shapash aberto. Ele explora a amostra de treino; os gráficos acima representam esta previsão.";
+  }catch(error){
+    if(novaAba)novaAba.close();
+    $("explainStatus").textContent=Number(error.message)===503?"O dashboard Shapash não está disponível. Tente novamente.":"Não foi possível iniciar o dashboard Shapash.";
+  }
 }
 
 function graficos(d,r){
@@ -281,6 +412,9 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   if(b.dataset.aba==="validacao")validacao();
 });
 $("go").onclick=analisar;
+$("verExplicacao").onclick=explicarPrevisaoAtual;
+$("abrirDashboard").onclick=abrirDashboardShapash;
+window.addEventListener("sentinela:explain-current",explicarPrevisaoAtual);
 $("fix").onclick=()=>{if(window._ult){ref=window._ult;mostrar(ref.d,ref.r);$("refTxt").textContent="Referência fixada. Altere as medições e analise de novo para comparar.";$("status").textContent="Referência fixada."}};
 async function analisarExemplo(tipo){
   if(analiseEmAndamento)return;

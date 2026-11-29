@@ -31,3 +31,5 @@ def test_health_predict_and_explain_preserve_contract():
         body = explanation.json()
         assert body["explanation"]["positive_class"] == 1
         assert len(body["explanation"]["contributions"]) == 11
+        assert len(body["explanation"]["global_importance"]) == 11
+        assert body["explanation"]["model_score"] == prediction.json()["model_score"]
