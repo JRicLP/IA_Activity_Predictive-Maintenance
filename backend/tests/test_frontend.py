@@ -31,7 +31,7 @@ def test_frontend_uses_dynamic_validation_summary_and_translated_importance_labe
     assert 'wear_x_torque:"Desgaste × torque"' in html
 
 
-def test_frontend_exposes_training_ranges_and_disables_agent_by_default():
+def test_frontend_exposes_ranges_inline_explanations_and_dashboard_controls():
     html = frontend_html()
 
     for reference_range in (
@@ -43,6 +43,10 @@ def test_frontend_exposes_training_ranges_and_disables_agent_by_default():
     ):
         assert f"Faixa observada no treino: {reference_range}" in html
 
-    assert "const AGENTE_HABILITADO=false" in html
+    assert "const AGENTE_HABILITADO=true" in html
+    assert 'id="verExplicacao"' in html
+    assert 'id="cExpLocal"' in html
+    assert 'id="cExpGlobal"' in html
+    assert 'id="abrirDashboard"' in html
     assert "[hidden]{display:none!important}" in html
     assert '<link rel="icon" href="data:,">' in html
